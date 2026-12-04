@@ -24,7 +24,7 @@ login() {  # <ip> <alvo: slug|wplogin> <usuario> <senha> [campos extras -d ...]
   printf '%s|%s|%s' "$(awk 'NR==1{print $2}' .t-cab)" "$(grep -i '^location:' .t-cab | tr -d '\r' | sed 's/^[Ll]ocation: //')" \
     "$(grep -c 'não foi possível entrar' .t-corpo)"
 }
-codigo_atual() {  # TOTP atual do usuário pelo segredo do WO OpenSentinel (só no lab: reflexão para ler o método privado)
+codigo_atual() {  # TOTP atual do usuário pelo segredo do WP OpenSentinel (só no lab: reflexão para ler o método privado)
   wpc eval '$r=new ReflectionMethod("WOSO_Guarda","decifrar"); $r->setAccessible(true);
     echo WOSO_Guarda::hotp($r->invoke(null, get_user_meta('"$1"',"woso_guarda_totp",true)), (int) floor(time()/30));' | tail -n1 | tr -d '\r'
 }
@@ -75,7 +75,7 @@ m="$(wpc user meta get 1 woso_guarda_totp | tail -n1)";            ok "B2 segred
 r="$(wpc woso-guarda migrar_2fa 1)";                               ok "B3 segunda migração sem --forcar é recusada" "$([[ $r == *"já tem 2FA"* ]] && echo 1)" "$r"
 r="$(wpc woso-guarda estado)";                                     ok "B4 estado: admin com 2FA, AIOS em convivência" "$([[ $r == *convivência* && $r == *sim* ]] && echo 1)" "$r"
 
-echo "== C) AIOS desligado: o WO OpenSentinel assume"
+echo "== C) AIOS desligado: o WP OpenSentinel assume"
 wpc plugin deactivate all-in-one-wp-security-and-firewall >/dev/null
 T=(-d cf-turnstile-response=XXXX.DUMMY.TOKEN.XXXX)
 curl -s -o .t-corpo -H 'X-Forwarded-For: 5.5.7.92' -H 'X-Forwarded-Proto: https' -H "Cookie: woso_portao=$LAB_PORTAO" "$U/wp-login.php"

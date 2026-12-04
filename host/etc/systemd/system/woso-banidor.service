@@ -1,5 +1,5 @@
 [Unit]
-Description=Banidor do WO OpenSentinel: IPs com falha de login ou varredura de 404 barrados no nginx (fase 2)
+Description=Banidor do WP OpenSentinel: IPs com falha de login ou varredura de 404 barrados no nginx (fase 2)
 After=docker.service
 Requires=docker.service
 

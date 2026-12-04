@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Testes do banidor (WO OpenSentinel, fase 2), num container descartável (testes/guarda/rodar.sh), com log falso do
+"""Testes do banidor (WP OpenSentinel, fase 2), num container descartável (testes/guarda/rodar.sh), com log falso do
 nginx no formato do "docker logs --timestamps", sem nginx e sem DNS (respostas falsas)."""
 import json
 import os

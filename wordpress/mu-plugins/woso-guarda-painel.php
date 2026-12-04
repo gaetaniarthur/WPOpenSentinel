@@ -1,13 +1,13 @@
 <?php
 /**
- * Plugin Name: WO OpenSentinel - painel
- * Description: Painel "Segurança" no admin (WO OpenSentinel; docs/manual.md, painel 2.0). Recria a parte de operar e
+ * Plugin Name: WP OpenSentinel - painel
+ * Description: Painel "Segurança" no admin (WP OpenSentinel; docs/manual.md, painel 2.0). Recria a parte de operar e
  *   configurar do AIOS: visão geral com nota de proteção, login, usuários e sessões, bloqueios de IP, firewall,
  *   arquivos e banco, comentários, ferramentas, registros, configurações e a equivalência item a item com o AIOS.
  * Version: 2.0.0
  *
  * Segurança do painel:
- *  - edição travada por padrão: um código 2FA do WO OpenSentinel libera a sessão atual por 10 min (botão "Travar agora");
+ *  - edição travada por padrão: um código 2FA do WP OpenSentinel libera a sessão atual por 10 min (botão "Travar agora");
  *    5 códigos errados travam por 15 min e avisam por e-mail;
  *  - opções do site (PHP) valem na hora; o que mexe no servidor (bloqueios, limites, regras do nginx, sal, portão) é
  *    só um PEDIDO numa fila: o banidor do servidor valida com limites fixos e aplica em até 1 minuto;
@@ -473,9 +473,9 @@ final class WOSO_Guarda_Painel {
 		self::$liberado = WOSO_Guarda::identidade_confirmada( $uid );
 		$idade          = $e ? time() - (int) self::g( $e, 'gerado', 0 ) : null;
 
-		echo '<div class="wrap woso"><div class="woso-topo"><div class="woso-marca"><span class="dashicons dashicons-shield" aria-hidden="true"></span><div><h1>Segurança</h1><p>WO OpenSentinel</p></div></div><div class="woso-topo-estado">';
+		echo '<div class="wrap woso"><div class="woso-topo"><div class="woso-marca"><span class="dashicons dashicons-shield" aria-hidden="true"></span><div><h1>Segurança</h1><p>WP OpenSentinel</p></div></div><div class="woso-topo-estado">';
 		echo null === $e ? self::selo( 'ruim', 'servidor sem dados' ) : ( $idade > self::VELHO_S ? self::selo( 'ruim', 'servidor parado há ' . round( $idade / 60 ) . ' min' ) : self::selo( 'bom', 'servidor ativo' ) );
-		echo ' ' . ( WOSO_Guarda::aios_ativo() ? self::selo( 'aviso', 'AIOS ainda ativo' ) : self::selo( 'bom', 'login do WO OpenSentinel' ) );
+		echo ' ' . ( WOSO_Guarda::aios_ativo() ? self::selo( 'aviso', 'AIOS ainda ativo' ) : self::selo( 'bom', 'login do WP OpenSentinel' ) );
 		echo '</div></div><hr class="wp-header-end">';
 		self::mensagem();
 		self::barra_edicao( $uid );
@@ -553,7 +553,7 @@ final class WOSO_Guarda_Painel {
 			array( $idade <= self::VELHO_S, 14, 'Vigia do servidor ativo', 'O servidor não exporta dados há mais de 5 min: conferir woso-banidor no servidor.', 'geral' ),
 			array( $e && ! (int) self::g( $u, 'criticos', 0 ), 10, 'Nenhum achado crítico do vigia', 'Revisar os achados abertos (arquivos ou banco alterados).', 'arquivos' ),
 			array( 0 === $sem2fa, 14, 'Todos os administradores com 2FA', $sem2fa . ' administrador(es) sem 2FA.', 'usuarios' ),
-			array( ! WOSO_Guarda::aios_ativo() && 'guarda' === self::g( $login, 'modo' ), 8, 'Login atendido pelo WO OpenSentinel (AIOS desligado)', 'Fase 5: desligar o AIOS e passar o modo do login para guarda no servidor.', 'login' ),
+			array( ! WOSO_Guarda::aios_ativo() && 'guarda' === self::g( $login, 'modo' ), 8, 'Login atendido pelo WP OpenSentinel (AIOS desligado)', 'Fase 5: desligar o AIOS e passar o modo do login para guarda no servidor.', 'login' ),
 			array( call_user_func( $o, 'ts_login' ) && WOSO_Guarda::turnstile_configurado(), 7, 'Captcha (Turnstile) no login', 'Ligar o Turnstile no login (Login › Captcha).', 'login' ),
 			array( (bool) call_user_func( $o, 'isca_login' ), 4, 'Isca (honeypot) no login', 'Ligar a isca no login.', 'login' ),
 			array( (bool) call_user_func( $o, 'inexistente_na_hora' ), 4, 'Usuário inexistente bloqueia na hora', 'Ligar em Login › Tentativas.', 'login' ),
@@ -674,7 +674,7 @@ final class WOSO_Guarda_Painel {
 		echo '<div class="woso-linha"><div class="woso-txt"><span class="woso-rot">Endereço</span><p>' . ( '' !== $slug
 			? '<code class="woso-segredo" data-segredo="' . esc_attr( home_url( '/' . $slug ) ) . '">' . esc_html( home_url( '/' ) ) . '••••••••</code> <button type="button" class="button button-small" data-mostra>Mostrar</button> <button type="button" class="button button-small" data-copia>Copiar</button>'
 			: 'sem dados do servidor' ) . '</p><div class="woso-tags">' . self::etiquetas( 'servidor', 'Renomear a página de login' ) . '</div></div><div class="woso-ctl">'
-			. ( 'guarda' === self::g( $login, 'modo' ) ? self::selo( 'bom', 'nginx (WO OpenSentinel)' ) : self::selo( 'aviso', 'AIOS (convivência)' ) ) . '</div></div>';
+			. ( 'guarda' === self::g( $login, 'modo' ) ? self::selo( 'bom', 'nginx (WP OpenSentinel)' ) : self::selo( 'aviso', 'AIOS (convivência)' ) ) . '</div></div>';
 		echo '<div class="woso-linha"><div class="woso-txt"><span class="woso-rot">Cookie do portão</span><p>Quem passou pelo endereço secreto recebe um cookie. Trocar o valor obriga todos a passar pelo endereço de novo (útil se um navegador foi perdido).</p><div class="woso-tags">'
 			. self::etiquetas( 'servidor', 'Brute force por cookie' ) . '</div></div><div class="woso-ctl">';
 		self::botao( 'novo_portao', 'login', 'Trocar o cookie', '', array(), 'Trocar o cookie do portão? Quem já entrou continua logado; para chegar ao login de novo, use o endereço secreto.' );
@@ -1105,7 +1105,7 @@ final class WOSO_Guarda_Painel {
 
 		self::cartao( 'Definido só no servidor', 'Mudam só com comando no servidor: um invasor com sessão de admin não consegue mexer.' );
 		$itens = array(
-			array( 'Quem atende o login', 'guarda' === self::g( $login, 'modo' ) ? 'nginx (WO OpenSentinel)' : 'AIOS (convivência até a fase 5)', 'woso-guarda-segredos --modo' ),
+			array( 'Quem atende o login', 'guarda' === self::g( $login, 'modo' ) ? 'nginx (WP OpenSentinel)' : 'AIOS (convivência até a fase 5)', 'woso-guarda-segredos --modo' ),
 			array( 'Lista de saída por plugin', 'bloquear' === self::g( $login, 'saida' ) ? 'bloqueando' : 'relatório (só avisa)', 'woso-guarda-segredos --saida' ),
 			array( 'IP do visitante', 'real_ip do nginx com as faixas da Cloudflare (o cabeçalho forjado é ignorado)', 'nginx' ),
 			array( 'Destinatários dos alertas', 'responsável técnico e dono (arquivo do servidor)', 'woso-enviar-alerta' ),

@@ -176,7 +176,7 @@ try {
   caso('2FA: confirmar com o código da chave nova ativa e mostra 8 códigos de emergência', m === 'ativado' && cod === 8, `${m} ${cod}`);
   caso('admin: nenhuma tela com erro de JavaScript nas ações', erros.length === 0, erros.join(' | '));
 
-  // Login do WO OpenSentinel (fase 5: AIOS desligado, nginx atende o endereço secreto) em DUAS telas, como no AIOS:
+  // Login do WP OpenSentinel (fase 5: AIOS desligado, nginx atende o endereço secreto) em DUAS telas, como no AIOS:
   // usuário, senha e Turnstile na 1ª (o gerenciador de senha preenche sem atrapalhar); o código numa 2ª tela.
   const sh = c => execSync(c, { cwd: LAB, env: { ...process.env, MSYS_NO_PATHCONV: '1' }, shell: 'bash', stdio: ['ignore', 'pipe', 'ignore'] }).toString();
   sh(`SAIDA=gaveta/nginx/snippets SEM_NGINX=1 ../../host/usr/local/sbin/woso-guarda-segredos --modo guarda; docker compose exec -T nginx sh -c 'nginx -t -q && nginx -s reload'`);

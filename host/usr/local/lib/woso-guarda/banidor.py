@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Banidor do WO OpenSentinel (fase 2; docs/manual.md). Substitui, fora do PHP, o bloqueio de login, o bloqueio por
+"""Banidor do WP OpenSentinel (fase 2; docs/manual.md). Substitui, fora do PHP, o bloqueio de login, o bloqueio por
 404, o Smart 404 e a lista de bloqueio permanente do AIOS.
 
 Roda no HOST como root a cada minuto (woso-banidor.timer, pelo wrapper /usr/local/sbin/woso-banidor, com flock).
@@ -987,7 +987,7 @@ def limpar(estado):
 
 
 def conteudo_geo(estado):
-    linhas = ["# WO OpenSentinel: IPs banidos, gravado pelo woso-banidor. Não editar à mão (woso-banidor --banir/--desbanir)."]
+    linhas = ["# WP OpenSentinel: IPs banidos, gravado pelo woso-banidor. Não editar à mão (woso-banidor --banir/--desbanir)."]
     for ip in sorted(estado["bans"], key=lambda x: (":" in x, x)):
         if ip_valido(ip) is not None:                 # nada que não seja IP chega ao nginx
             linhas.append(f"{ip} 1;")
@@ -995,7 +995,7 @@ def conteudo_geo(estado):
 
 
 def conteudo_geo_robos():
-    linhas = ["# WO OpenSentinel: faixas oficiais dos robôs do Google e do Bing, gravado pelo woso-banidor. O nginx nunca",
+    linhas = ["# WP OpenSentinel: faixas oficiais dos robôs do Google e do Bing, gravado pelo woso-banidor. O nginx nunca",
               "# responde o 403 de banido a estes endereços. Não editar à mão."]
     linhas += [f"{r} 1;" for r in faixas_robos()]
     return "\n".join(linhas) + "\n"
@@ -1003,7 +1003,7 @@ def conteudo_geo_robos():
 
 def conteudo_regras():
     """Os três arquivos das regras do painel. Sempre existem (o nginx inclui por glob); desligado = só comentário."""
-    topo = "# WO OpenSentinel: regra do painel, gravada pelo woso-banidor. Não editar à mão.\n"
+    topo = "# WP OpenSentinel: regra do painel, gravada pelo woso-banidor. Não editar à mão.\n"
     liga = "0.0.0.0/0 1;\n::/0 1;\n"
     uas = "".join('"~*' + u.replace(".", "\\.").replace("+", "\\+") + '" 1;\n' for u in CFG["ua_bloqueados"])
     return {"woso-flag-6g.geo": topo + (liga if CFG["regras_6g"] else ""),

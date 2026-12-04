@@ -1,4 +1,4 @@
-# WO OpenSentinel
+# WP OpenSentinel
 
 ## As peças
 

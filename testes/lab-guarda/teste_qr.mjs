@@ -1,4 +1,4 @@
-// Confere o gerador de QR do WO OpenSentinel (WOSO_Guarda_QR, em woso-guarda.php) com um leitor independente (jsQR):
+// Confere o gerador de QR do WP OpenSentinel (WOSO_Guarda_QR, em woso-guarda.php) com um leitor independente (jsQR):
 // gera a matriz no PHP (container php:8.3-cli, sem WordPress), desenha os pixels e lê de volta. Cobre as versões 1 a
 // 10, bytes fora do ASCII e endereços otpauth fictícios. Precisa de: npm i jsqr (só para o teste; o plugin não usa).
 // Uso: node teste_qr.mjs <raiz do repo>

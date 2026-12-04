@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Sentinela do site WOSO (WO OpenSentinel, fase 1; docs/manual.md).
+"""Sentinela do site WOSO (WP OpenSentinel, fase 1; docs/manual.md).
 
 Roda no HOST como root, fora do alcance do PHP, a cada 5 min (woso-sentinela.timer, pelo wrapper
 /usr/local/sbin/woso-sentinela, que segura o flock). Só LÊ o site: o volume do WordPress e o banco (SELECT).

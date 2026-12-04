@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: WO OpenSentinel - registro de saída
+ * Plugin Name: WP OpenSentinel - registro de saída
  * Description: Observação passiva: registra cada requisição da API HTTP do WordPress (host, método, resultado e o plugin ou tema de origem). Só registra; nunca altera nem bloqueia.
  * Version: 1.0.0
  *

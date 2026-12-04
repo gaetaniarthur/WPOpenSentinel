@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Teste da configuração do 2FA pelo perfil (WO OpenSentinel) no laboratório, com o AIOS desligado: o usuário "autor"
+"""Teste da configuração do 2FA pelo perfil (WP OpenSentinel) no laboratório, com o AIOS desligado: o usuário "autor"
 entra, configura o 2FA (chave mostrada uma vez), confirma com o código do app, recebe os códigos de emergência,
 entra de novo com o código, e desliga. Também confere que outro usuário não consegue mexer no 2FA dele.
 Uso: python testes/lab-guarda/teste_perfil_2fa.py (subir.sh antes)."""

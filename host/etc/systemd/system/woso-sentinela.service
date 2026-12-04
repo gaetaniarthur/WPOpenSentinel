@@ -1,5 +1,5 @@
 [Unit]
-Description=Sentinela do site WOSO: arquivos e banco vigiados pelo host (WO OpenSentinel, fase 1; só leitura)
+Description=Sentinela do site WOSO: arquivos e banco vigiados pelo host (WP OpenSentinel, fase 1; só leitura)
 After=docker.service
 Requires=docker.service
 OnFailure=woso-sentinela-falha.service

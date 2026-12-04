@@ -1,5 +1,5 @@
 [Unit]
-Description=Banidor do WO OpenSentinel a cada minuto
+Description=Banidor do WP OpenSentinel a cada minuto
 
 [Timer]
 OnBootSec=2min

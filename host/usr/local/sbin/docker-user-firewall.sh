@@ -14,7 +14,7 @@
 #     para endereços públicos pela interface pública passam pela chain WOSO-SAIDA-LOG, que só REGISTRA (LOG com limite
 #     de taxa: 60/min com rajada de 300, folga para o preload do WP Rocket; prefixo "woso-saida: ") e devolve (RETURN): nenhum veredito muda. Só IPv4: a rede do app não tem IPv6.
 #   - filtro da saída (backlog 071, camada 2): depois do registro, a chain WOSO-SAIDA-FILTRO só deixa a rede
-#     do app sair para a internet só em TCP 443 (desde a fase 5 do WO OpenSentinel: a 80 só servia às consultas
+#     do app sair para a internet só em TCP 443 (desde a fase 5 do WP OpenSentinel: a 80 só servia às consultas
 #     de IP do AIOS, que saiu; WOSO_SAIDA_PORTA80=1 reabre a 80); o resto (SMTP direto, SSH, mineração, shells reversos em portas altas, UDP) é registrado
 #     ("woso-saida-bloq: ") e recusado na hora (REJECT, sem esperar timeout). Redes privadas e o DNS embutido do Docker
 #     (que sai pelo host, não pela FORWARD) não passam aqui. Desligar: WOSO_SAIDA_FILTRO=0 e rodar este script.

@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: WO OpenSentinel - AJAX
+ * Plugin Name: WP OpenSentinel - AJAX
  * Description: Bloqueia actions de admin-ajax.php para visitante não logado, exceto a allowlist. Registra cada bloqueio
  *              (IP, action, nomes dos campos e arquivos enviados, nunca os valores) no log do PHP e em /var/log/woso/ajax-guarda.log.
  * Rollback: apagar este arquivo de wp-content/mu-plugins (e de /srv/woso-config/mu-plugins).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Teste do painel "Segurança" 2.0 (WO OpenSentinel) no laboratório: seções, edição travada até o código 2FA, pedidos
+"""Teste do painel "Segurança" 2.0 (WP OpenSentinel) no laboratório: seções, edição travada até o código 2FA, pedidos
 aplicados pelo banidor (num container Linux com o docker CLI, como no host), opções do site com efeito real (REST, feeds,
 manutenção, cópia, senha mínima, spam, cadastro), regras do nginx valendo de verdade, sessões, exportar/importar,
 padrões, trava de códigos errados e permissões. Uso: python testes/lab-guarda/teste_painel.py (subir.sh antes)."""

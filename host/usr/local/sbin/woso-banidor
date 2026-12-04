@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Banidor do WO OpenSentinel (fase 2; docs/manual.md): lê o log de acesso do nginx e mantém a lista de IPs banidos
+# Banidor do WP OpenSentinel (fase 2; docs/manual.md): lê o log de acesso do nginx e mantém a lista de IPs banidos
 # que o nginx aplica antes do PHP. Este wrapper carrega o PROJETO, segura o flock e chama
 # /usr/local/lib/woso-guarda/banidor.py (regras e uso completos no cabeçalho dele).
 # Uso: woso-banidor                       rodada (woso-banidor.timer, a cada minuto)

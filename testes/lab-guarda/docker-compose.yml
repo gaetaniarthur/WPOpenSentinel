@@ -1,4 +1,4 @@
-# Laboratório local do WO OpenSentinel (docs/manual.md): as mesmas imagens da produção (MySQL, Redis, a imagem do
+# Laboratório local do WP OpenSentinel (docs/manual.md): as mesmas imagens da produção (MySQL, Redis, a imagem do
 # WordPress construída de wordpress/ e o nginx da produção), com a gaveta do nginx montada de testes/lab-guarda/gaveta
 # (montada pelo subir.sh a partir do repo). Capacidades e no-new-privileges iguais às da produção. Só em 127.0.0.1:8088. Senhas do lab no .env gerado (fora do git).
 name: woso-lab-guarda

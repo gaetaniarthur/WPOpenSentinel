@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016,SC2181,SC2319  # PHP entre aspas simples de propósito; $? logo depois do teste
-# Testes das regras do nginx do WO OpenSentinel (fase 2) no laboratório (subir.sh antes). O curl chega pela rede do Docker
+# Testes das regras do nginx do WP OpenSentinel (fase 2) no laboratório (subir.sh antes). O curl chega pela rede do Docker
 # (faixa confiável do real_ip), então o X-Forwarded-For simula o IP do visitante. Saída: OK/FALHOU por caso.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1

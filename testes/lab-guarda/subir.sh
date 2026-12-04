@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sobe o laboratório do WO OpenSentinel do zero: gaveta do nginx a partir do repo (com segredos de LAB gerados aqui),
+# Sobe o laboratório do WP OpenSentinel do zero: gaveta do nginx a partir do repo (com segredos de LAB gerados aqui),
 # WordPress instalado pelo WP-CLI, AIOS gratuito com o login renomeado (para testar a convivência) e os mu-plugins
 # do repo como root (igual à produção). Uso: testes/lab-guarda/subir.sh [--zerar]   Derrubar: descer.sh
 set -euo pipefail

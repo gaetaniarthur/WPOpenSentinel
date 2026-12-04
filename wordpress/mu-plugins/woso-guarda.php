@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: WO OpenSentinel
+ * Plugin Name: WP OpenSentinel
  * Description: Segurança própria do site (substituto do AIOS; docs/manual.md, fase 3). Login: Turnstile, isca
  *   (honeypot), mensagem genérica, nomes proibidos, 2FA TOTP com códigos de emergência, sessão de 4 h. Enumeração de
  *   usuários, meta generator, application passwords e XML-RPC. Eventos de login e de auditoria em
@@ -506,7 +506,7 @@ final class WOSO_Guarda {
 	}
 
 	/**
-	 * Confirmação de identidade para o painel: código 2FA do WO OpenSentinel (mesmo antirreplay do login). Depois de um
+	 * Confirmação de identidade para o painel: código 2FA do WP OpenSentinel (mesmo antirreplay do login). Depois de um
 	 * código certo, a sessão atual fica liberada por 10 min (não pede código a cada clique).
 	 */
 	private static function chave_sudo( $user_id ) {
@@ -683,7 +683,7 @@ final class WOSO_Guarda {
 			self::evento( 'saida_fora_da_lista', array( 'origem' => substr( $origem, 0, 80 ), 'host' => substr( $host, 0, 120 ),
 				'metodo' => substr( $metodo, 0, 10 ), 'modo' => $bloquear ? 'bloqueado' : 'relatorio' ) );
 		}
-		return $bloquear ? new WP_Error( 'woso_saida_bloqueada', 'Destino fora da lista de saída do site (WO OpenSentinel).' ) : $pre;
+		return $bloquear ? new WP_Error( 'woso_saida_bloqueada', 'Destino fora da lista de saída do site (WP OpenSentinel).' ) : $pre;
 	}
 
 	/**
@@ -1128,7 +1128,7 @@ final class WOSO_Guarda {
 		if ( ! self::dois_fatores_ativo() || ! current_user_can( 'manage_options' ) || self::tem_2fa( get_current_user_id() ) ) {
 			return;
 		}
-		echo '<div class="notice notice-error"><p><strong>WO OpenSentinel:</strong> sua conta de administrador está sem 2FA. '
+		echo '<div class="notice notice-error"><p><strong>WP OpenSentinel:</strong> sua conta de administrador está sem 2FA. '
 			. '<a href="' . esc_url( self::url_2fa( get_current_user_id() ) ) . '">Configurar agora</a>.</p></div>';
 	}
 
@@ -1156,7 +1156,7 @@ final class WOSO_Guarda {
 			return;
 		}
 		$ativo = self::tem_2fa( $usuario->ID );
-		echo '<h2 id="woso-guarda-2fa">Verificação em duas etapas (WO OpenSentinel)</h2><table class="form-table" role="presentation"><tr><th>Estado</th><td>'
+		echo '<h2 id="woso-guarda-2fa">Verificação em duas etapas (WP OpenSentinel)</h2><table class="form-table" role="presentation"><tr><th>Estado</th><td>'
 			. '<p><strong>' . ( $ativo ? 'Ativo' : 'Desligado' ) . '</strong></p>'
 			. '<p><a class="button" href="' . esc_url( self::url_2fa( $usuario->ID ) ) . '">' . ( $proprio ? 'Gerenciar a verificação em duas etapas' : 'Gerenciar o 2FA deste usuário' ) . '</a></p>'
 			. '</td></tr></table>';
@@ -1188,7 +1188,7 @@ final class WOSO_Guarda {
 			echo '<div class="notice notice-' . esc_attr( $avisos[ $msg ][0] ) . '"><p>' . esc_html( $avisos[ $msg ][1] ) . '</p></div>';
 		}
 		if ( self::aios_ativo() ) {
-			echo '<div class="notice notice-info inline"><p>O AIOS ainda está ativo: o login ainda usa o 2FA dele. O que você configurar aqui passa a valer quando o WO OpenSentinel assumir o login.</p></div>';
+			echo '<div class="notice notice-info inline"><p>O AIOS ainda está ativo: o login ainda usa o 2FA dele. O que você configurar aqui passa a valer quando o WP OpenSentinel assumir o login.</p></div>';
 		}
 		echo '<p><strong>Estado:</strong> ' . ( $ativo ? 'ativo · códigos de emergência restantes: ' . (int) $restam : 'desligado' ) . '</p>';
 		if ( is_array( $mostrar ) && ! empty( $mostrar['codigos'] ) ) {
@@ -1725,14 +1725,14 @@ final class WOSO_Guarda_QR {
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	class WOSO_Guarda_CLI {
 		/**
-		 * Copia o segredo TOTP e os códigos de emergência do 2FA do AIOS (Simba) para o WO OpenSentinel.
+		 * Copia o segredo TOTP e os códigos de emergência do 2FA do AIOS (Simba) para o WP OpenSentinel.
 		 * O app autenticador do usuário continua o mesmo. Rodar com o AIOS ATIVO.
 		 *
 		 * ## OPTIONS
 		 * <user_id>
 		 * : ID do usuário.
 		 * [--forcar]
-		 * : Sobrescreve um 2FA do WO OpenSentinel já existente.
+		 * : Sobrescreve um 2FA do WP OpenSentinel já existente.
 		 */
 		public function migrar_2fa( $args, $assoc ) {
 			global $simba_two_factor_authentication;
@@ -1741,7 +1741,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				WP_CLI::error( 'usuário não existe' );
 			}
 			if ( WOSO_Guarda::tem_2fa( $uid ) && empty( $assoc['forcar'] ) ) {
-				WP_CLI::error( 'o usuário já tem 2FA no WO OpenSentinel (use --forcar)' );
+				WP_CLI::error( 'o usuário já tem 2FA no WP OpenSentinel (use --forcar)' );
 			}
 			if ( ! is_object( $simba_two_factor_authentication ) || ! method_exists( $simba_two_factor_authentication, 'get_controller' ) ) {
 				WP_CLI::error( 'o 2FA do AIOS não está carregado (o AIOS precisa estar ativo)' );
@@ -1797,7 +1797,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			WP_CLI::success( "login sem 2FA liberado por 30 min para o usuário $uid (configure o 2FA no perfil)" );
 		}
 
-		/** Estado do WO OpenSentinel (sem segredos). */
+		/** Estado do WP OpenSentinel (sem segredos). */
 		public function estado() {
 			$admins = get_users( array( 'role' => 'administrator', 'fields' => array( 'ID' ) ) );
 			$linhas = array();

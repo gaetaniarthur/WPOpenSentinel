@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sentinela do site WOSO (WO OpenSentinel, fase 1; docs/manual.md): arquivos e banco vigiados pelo host, fora do
+# Sentinela do site WOSO (WP OpenSentinel, fase 1; docs/manual.md): arquivos e banco vigiados pelo host, fora do
 # alcance do PHP. Este wrapper só carrega o PROJETO, segura o flock (uma rodada por vez) e chama o
 # /usr/local/lib/woso-sentinela/sentinela.py (a ajuda completa está no cabeçalho dele).
 # Uso: woso-sentinela                                  rodada (woso-sentinela.timer, a cada 5 min)

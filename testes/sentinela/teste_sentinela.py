@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Testes do sentinela (WO OpenSentinel, fase 1). Rodam num container descartável (testes/sentinela/rodar.sh),
+"""Testes do sentinela (WP OpenSentinel, fase 1). Rodam num container descartável (testes/sentinela/rodar.sh),
 como root, com um site falso, um banco falso (fixture TSV) e um woso-enviar-alerta falso que grava os e-mails.
 Saída: uma linha OK/FALHOU por caso; código 1 se algum falhar."""
 import json

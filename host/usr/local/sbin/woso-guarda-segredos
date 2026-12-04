@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Segredos do portão do login (WO OpenSentinel, fase 2; docs/manual.md). Fora do git e fora do alcance do PHP.
+# Segredos do portão do login (WP OpenSentinel, fase 2; docs/manual.md). Fora do git e fora do alcance do PHP.
 # Guarda em /etc/woso-guarda/segredos (root 600) o endereço secreto do login (SLUG, o mesmo do AIOS) e o valor do
 # cookie do portão (PORTAO, 64 hex), e grava os três maps que o nginx inclui por glob na gaveta:
 #   snippets/woso-guarda-slug.map    "~^/<slug>/?(?:\?|$)" 1;      (o endereço secreto)
@@ -61,7 +61,7 @@ grava_php() {  # root:www-data 640 na pasta root:www-data 750: o PHP lê, não r
   install -d -m 750 -o 0 -g 33 "$d" 2>/dev/null || mkdir -p "$d"
   t="$(mktemp "$d/.guarda.XXXXXX")"
   {
-    printf '%s\n' '<?php' '// WO OpenSentinel: gravado pelo woso-guarda-segredos (host). Segredo: não copiar.'
+    printf '%s\n' '<?php' '// WP OpenSentinel: gravado pelo woso-guarda-segredos (host). Segredo: não copiar.'
     printf "return array( 'chave' => '%s', 'sal' => '%s', 'saida' => '%s' );\n" "$CHAVE" "$SAL" "$SAIDA_MODO"
   } > "$t"
   chown 0:33 "$t" 2>/dev/null || true
@@ -79,7 +79,7 @@ grava_maps() {
   for par in "slug:\"~^/${SLUG}/?(?:\\?|\$)\" 1;" "portao:\"${PORTAO}\" 1;" \
              "cookie:1 \"woso_portao=${PORTAO}; Path=/; Max-Age=43200; Secure; HttpOnly; SameSite=Lax\";"; do
     t="$(mktemp "$d/.woso-guarda-${par%%:*}.XXXXXX")"
-    printf '# WO OpenSentinel: gerado pelo woso-guarda-segredos em %s. Segredo: não copiar para o git.\n%s\n' \
+    printf '# WP OpenSentinel: gerado pelo woso-guarda-segredos em %s. Segredo: não copiar para o git.\n%s\n' \
       "$(date -Is)" "${par#*:}" > "$t"
     chmod 600 "$t"
     mv -f "$t" "$d/woso-guarda-${par%%:*}.map"
@@ -139,7 +139,7 @@ case "${1:-}" in
     [[ "${2:-}" == aios || "${2:-}" == guarda ]] || { echo "uso: --modo aios|guarda" >&2; exit 2; }
     m="$SAIDA/woso-guarda-modo.map"
     if [[ "$2" == guarda ]]; then
-      printf '%s\n%s\n' '# WO OpenSentinel: o nginx atende o endereço secreto (fase 5, AIOS desligado). Voltar: --modo aios' \
+      printf '%s\n%s\n' '# WP OpenSentinel: o nginx atende o endereço secreto (fase 5, AIOS desligado). Voltar: --modo aios' \
         '1 1;' > "$m.tmp"
       chmod 644 "$m.tmp"; mv -f "$m.tmp" "$m"
     else

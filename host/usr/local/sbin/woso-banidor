@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Banidor do WO OpenSentinel (fase 2; docs/manual.md): lê o log de acesso do nginx e mantém a lista de IPs banidos
+# que o nginx aplica antes do PHP. Este wrapper carrega o PROJETO, segura o flock e chama
+# /usr/local/lib/woso-guarda/banidor.py (regras e uso completos no cabeçalho dele).
+# Uso: woso-banidor                       rodada (woso-banidor.timer, a cada minuto)
+#      woso-banidor --seco                mostra o que seria banido, sem aplicar
+#      woso-banidor --listar | --estado   banidos agora / resumo
+#      woso-banidor --banir IP [MIN] MOTIVO | --desbanir IP | --importar-aios
+# Liberados (nunca banidos): /etc/woso-guarda/liberados, um IP ou faixa por linha.
+set -euo pipefail
+
+# shellcheck source=/dev/null
+[[ -r /etc/default/woso-autoheal ]] && . /etc/default/woso-autoheal
+export PROJETO="${PROJETO:?defina PROJETO em /etc/default/woso-autoheal}"
+unset ESTADO
+PY=/usr/local/lib/woso-guarda/banidor.py
+case "${1:-}" in
+  --listar|--estado|--seco) exec python3 -I "$PY" "$@" ;;
+esac
+install -d -m 700 -o root -g root /run/woso-banidor
+exec 9>/run/woso-banidor/lock
+if [[ -z "${1:-}" ]]; then
+  flock -n 9 || exit 0
+else
+  flock -w 120 9 || { echo "outra execução do banidor não terminou em 2 min" >&2; exit 3; }
+fi
+exec python3 -I "$PY" "$@"

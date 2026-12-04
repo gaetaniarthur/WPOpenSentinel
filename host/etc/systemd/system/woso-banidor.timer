@@ -1,0 +1,11 @@
+[Unit]
+Description=Banidor do WO OpenSentinel a cada minuto
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=5s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

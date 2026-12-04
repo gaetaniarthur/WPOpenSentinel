@@ -1,0 +1,16 @@
+# laboratório: segredos gerados localmente e a gaveta montada a cada subida
+testes/lab-guarda/.env
+testes/lab-guarda/gaveta/
+testes/lab-guarda/.t-*
+node_modules/
+graphify-out/
+__pycache__/
+*.pyc
+
+.env
+.env.*
+*.log
+*.key
+*.pem
+.t-*
+*.zip

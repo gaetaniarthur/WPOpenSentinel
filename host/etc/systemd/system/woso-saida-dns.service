@@ -1,0 +1,17 @@
+[Unit]
+Description=Observação passiva da saída: respostas DNS que chegam à VPS, para dar nome aos IPs (WOSO, backlog 040)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/woso-saida-dns
+Restart=on-failure
+RestartSec=30
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=5%
+MemoryMax=64M
+
+[Install]
+WantedBy=multi-user.target

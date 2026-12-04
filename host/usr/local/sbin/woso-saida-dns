@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Observação passiva da saída (backlog 040, F2), camada de nomes: registra as respostas DNS que chegam à VPS
+# (woso-saida-dns.service). O DNS embutido do Docker (127.0.0.11 no container) repassa as consultas do container a
+# partir do próprio host (origem = IP público da VPS) para os resolvedores do /run/systemd/resolve/resolv.conf; nenhum
+# log registra isso, e na rede elas se misturam com as do host. Não importa quem perguntou: a resposta vira um dicionário
+# IP -> nome que dá nome aos IPs da regra de rede (woso-saida-relatorio). Só respostas UDP para o IP público (filtro BPF
+# no kernel: o tcpdump só recebe esses pacotes, poucos por minuto); nada é alterado, bloqueado ou atrasado.
+# Linha: "<data ISO> <tipo> <nome> <ip> [ip...]" em /var/log/woso-saida/dns.log (rotação: /etc/logrotate.d/woso-saida).
+set -euo pipefail
+LOG_DIR=/var/log/woso-saida
+IFACE="$(ip -4 route show default | awk '{print $5; exit}')"
+IP="$({ ip -4 route get 1.1.1.1 2>/dev/null || true; } | sed -nE 's/.* src ([0-9.]+).*/\1/p' | head -n1 || true)"
+[[ -n "$IFACE" && -n "$IP" ]] || { echo "sem interface ou IP público" >&2; exit 1; }
+[[ -d "$LOG_DIR" ]] || install -d -m 750 -o root -g adm "$LOG_DIR"
+# -l: linha a linha; -n: sem DNS reverso; -vv: mostra a pergunta e as respostas; -Z tcpdump: sem root depois de abrir.
+tcpdump -i "$IFACE" -n -l -vv -Z tcpdump "udp src port 53 and dst host $IP" 2>/dev/null \
+  | awk '
+      / q: (A|AAAA)\? / {
+        n = split($0, c, " "); tipo = ""; nome = ""; ips = ""
+        for (i = 1; i <= n; i++) {
+          if (c[i] == "q:") { tipo = c[i + 1]; sub(/\?$/, "", tipo); nome = c[i + 2]; sub(/\.$/, "", nome) }
+          if ((c[i] == "A" || c[i] == "AAAA") && i > 1 && c[i - 1] ~ /\.$/ && c[i + 1] ~ /^[0-9a-f.:]+,?$/) { ip = c[i + 1]; sub(/,$/, "", ip); ips = ips " " ip }
+        }
+        if (nome != "" && ips != "") { cmd = "date -u +%Y-%m-%dT%H:%M:%SZ"; cmd | getline agora; close(cmd); print agora, tipo, nome ips >> "'"$LOG_DIR"'/dns.log"; fflush("'"$LOG_DIR"'/dns.log") }
+      }'

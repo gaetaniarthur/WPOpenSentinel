@@ -1,0 +1,11 @@
+[Unit]
+Description=Alerta de saída suspeita do site WOSO a cada 5 minutos
+
+[Timer]
+OnBootSec=4min
+OnUnitActiveSec=5min
+AccuracySec=20s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

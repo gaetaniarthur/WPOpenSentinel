@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Alerta de saída suspeita do site (backlog 071, camada 1): lê os registros da observação passiva da saída e manda
+# CRITICO quando o site fala com a internet de um jeito que o site legítimo nunca fala. Regras e testes no cabeçalho
+# de /usr/local/lib/woso-saida/alerta.py.
+# Uso: woso-saida-alerta                      rodada (woso-saida-alerta.timer, a cada 5 min)
+#      woso-saida-alerta --seco                mostra o que alertaria, sem enviar nem gravar
+#      woso-saida-alerta --referencia          refaz os domínios conhecidos (últimos 45 dias, sem os maliciosos)
+#      woso-saida-alerta --replay AAAA-MM-DD   simula desde a data (referência com o que veio antes), sem e-mail
+#      woso-saida-alerta --falhou              alerta de falha da rodada (OnFailure), no máximo 1 a cada 6 h
+set -euo pipefail
+PY=/usr/local/lib/woso-saida/alerta.py
+if [[ "${1:-}" == --falhou ]]; then
+  marca=/var/lib/woso-saida-alerta/falha.alertada
+  install -d -m 700 /var/lib/woso-saida-alerta
+  if [[ -e "$marca" ]] && (( $(date +%s) - $(stat -c %Y "$marca") < 21600 )); then exit 0; fi
+  if woso-enviar-alerta "CRITICO alerta de saída do site falhou" <<EOT
+O quê: a rodada do woso-saida-alerta terminou com erro; a saída do site está sem vigia
+Quando: $(date '+%F %H:%M %Z')
+O que fazer: journalctl -u woso-saida-alerta -n 50; corrigir e conferir com systemctl start woso-saida-alerta
+EOT
+  then touch "$marca"; fi
+  exit 0
+fi
+install -d -m 700 -o root -g root /run/woso-saida-alerta
+exec 9>/run/woso-saida-alerta/lock
+flock -w 120 9 || exit 0
+exec python3 -I "$PY" "$@"

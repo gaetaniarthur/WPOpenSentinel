@@ -1,0 +1,14 @@
+[Unit]
+Description=Banidor do WO OpenSentinel: IPs com falha de login ou varredura de 404 barrados no nginx (fase 2)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Nice=10
+CPUQuota=30%
+MemoryMax=256M
+TimeoutStartSec=2min
+ProtectHome=yes
+PrivateTmp=yes
+ExecStart=/usr/local/sbin/woso-banidor

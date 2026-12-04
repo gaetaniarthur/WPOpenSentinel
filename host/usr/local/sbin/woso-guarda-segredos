@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# Segredos do portão do login (WO OpenSentinel, fase 2; docs/manual.md). Fora do git e fora do alcance do PHP.
+# Guarda em /etc/woso-guarda/segredos (root 600) o endereço secreto do login (SLUG, o mesmo do AIOS) e o valor do
+# cookie do portão (PORTAO, 64 hex), e grava os três maps que o nginx inclui por glob na gaveta:
+#   snippets/woso-guarda-slug.map    "~^/<slug>/?(?:\?|$)" 1;      (o endereço secreto)
+#   snippets/woso-guarda-portao.map  "<portao>" 1;                  (cookie válido)
+#   snippets/woso-guarda-cookie.map  1 "woso_portao=<portao>; ...";  (Set-Cookie do endereço secreto)
+# e o arquivo que o mu-plugin woso-guarda.php lê (wp-content/woso-segredos/guarda.php, root:www-data 640):
+#   CHAVE (32 bytes, base64): cifra dos segredos TOTP no banco (um vazamento só do banco não entrega o 2FA);
+#   SAL (hex): sufixo dos salts do WordPress (trocá-lo derruba todas as sessões; o AIOS fazia isso).
+# Uso: woso-guarda-segredos --instalar [--slug SLUG]   cria/atualiza (SLUG padrão: o do AIOS, lido do banco)
+#      woso-guarda-segredos --novo-portao              troca o valor do cookie (quem tem o cookie antigo volta pelo slug)
+#      woso-guarda-segredos --mostrar-slug             imprime o endereço secreto (para o dono do site)
+#      woso-guarda-segredos --novo-sal                 troca o sufixo dos salts (derruba todas as sessões)
+#      woso-guarda-segredos --saida relatorio|bloquear lista de destinos por plugin (backlog 071, camada 3)
+#      woso-guarda-segredos --completar                grava no arquivo a chave e o sal do guarda.php em uso
+#      woso-guarda-segredos --modo aios|guarda         quem atende o endereço secreto: o AIOS (PHP) ou o nginx, que
+#                                                      grava o cookie e manda para /wp-login.php (fase 5); nginx -t e
+#                                                      reload na hora; volta: --modo aios
+#      SLUG=... PORTAO=... CHAVE=... SAL=... SAIDA=<dir> PHP_SAIDA=<arquivo> woso-guarda-segredos --gravar-lab
+# Depois de --instalar/--novo-portao: nginx -t e reload pelo woso-config-aplicar (ou --recarregar aqui).
+set -euo pipefail
+
+CONF=/etc/woso-guarda/segredos
+SAIDA="${SAIDA:-/srv/woso-config/nginx/snippets}"
+umask 077
+
+valida() {
+  [[ "${SLUG:-}" =~ ^[a-z0-9][a-z0-9-]{7,63}$ ]] || { echo "slug inválido (a-z, 0-9 e hífen, 8 a 64)" >&2; exit 2; }
+  [[ "${PORTAO:-}" =~ ^[0-9a-f]{64}$ ]] || { echo "portão inválido (64 hex)" >&2; exit 2; }
+  [[ "${CHAVE:-}" =~ ^[A-Za-z0-9+/]{43}=$ ]] || { echo "chave inválida (32 bytes em base64)" >&2; exit 2; }
+  [[ "${SAL:-}" =~ ^[0-9a-f]{32,64}$ ]] || { echo "sal inválido (hex)" >&2; exit 2; }
+  SAIDA_MODO="${SAIDA_MODO:-relatorio}"
+  [[ "$SAIDA_MODO" == relatorio || "$SAIDA_MODO" == bloquear ]] || { echo "modo da lista de saída inválido" >&2; exit 2; }
+}
+
+# A chave da cifra e o sal NUNCA mudam sem pedido: sem eles no arquivo, vêm do guarda.php em uso (a chave nova
+# deixaria ilegíveis os segredos de 2FA já gravados).
+completa_do_php() {
+  local f; f="$(php_destino)"
+  [[ -r "$f" ]] || return 0
+  [[ -n "${CHAVE:-}" ]] || CHAVE="$(sed -nE "s/.*'chave' => '([A-Za-z0-9+\/=]+)'.*/\1/p" "$f" | head -n1)"
+  [[ -n "${SAL:-}" ]] || SAL="$(sed -nE "s/.*'sal' => '([0-9a-f]+)'.*/\1/p" "$f" | head -n1)"
+  [[ -n "${SAIDA_MODO:-}" ]] || SAIDA_MODO="$(sed -nE "s/.*'saida' => '([a-z]+)'.*/\1/p" "$f" | head -n1)"
+  return 0
+}
+
+php_destino() {
+  if [[ -n "${PHP_SAIDA:-}" ]]; then echo "$PHP_SAIDA"; return; fi
+  # shellcheck source=/dev/null
+  . /etc/default/woso-autoheal
+  echo "$(docker volume inspect -f '{{.Mountpoint}}' "${PROJETO}_wp-data")/wp-content/woso-segredos/guarda.php"
+}
+
+grava_php() {  # root:www-data 640 na pasta root:www-data 750: o PHP lê, não reescreve
+  local f d t sent=/usr/local/sbin/woso-sentinela; f="$(php_destino)"; d="$(dirname "$f")"
+  # Produção: troca e aceitação no sentinela com o lock dele (sem alarme falso de .php novo no código).
+  if [[ -z "${PHP_SAIDA:-}" && -x "$sent" ]]; then
+    install -d -m 700 /run/woso-sentinela; exec 8>/run/woso-sentinela/lock; flock -w 300 8 || true
+  fi
+  install -d -m 750 -o 0 -g 33 "$d" 2>/dev/null || mkdir -p "$d"
+  t="$(mktemp "$d/.guarda.XXXXXX")"
+  {
+    printf '%s\n' '<?php' '// WO OpenSentinel: gravado pelo woso-guarda-segredos (host). Segredo: não copiar.'
+    printf "return array( 'chave' => '%s', 'sal' => '%s', 'saida' => '%s' );\n" "$CHAVE" "$SAL" "$SAIDA_MODO"
+  } > "$t"
+  chown 0:33 "$t" 2>/dev/null || true
+  chmod 640 "$t"
+  mv -f "$t" "$f"
+  if [[ -z "${PHP_SAIDA:-}" && -x "$sent" ]]; then
+    WOSO_SENTINELA_LOCK_TOMADO=1 "$sent" --aceitar "woso-guarda-segredos" --so wp-content/woso-segredos >/dev/null 2>&1       || echo "AVISO: o sentinela não aceitou wp-content/woso-segredos (vai alertar; aceitar à mão)" >&2
+    exec 8>&-
+  fi
+}
+
+grava_maps() {
+  local d="$SAIDA" t
+  install -d -m 755 "$d"
+  for par in "slug:\"~^/${SLUG}/?(?:\\?|\$)\" 1;" "portao:\"${PORTAO}\" 1;" \
+             "cookie:1 \"woso_portao=${PORTAO}; Path=/; Max-Age=43200; Secure; HttpOnly; SameSite=Lax\";"; do
+    t="$(mktemp "$d/.woso-guarda-${par%%:*}.XXXXXX")"
+    printf '# WO OpenSentinel: gerado pelo woso-guarda-segredos em %s. Segredo: não copiar para o git.\n%s\n' \
+      "$(date -Is)" "${par#*:}" > "$t"
+    chmod 600 "$t"
+    mv -f "$t" "$d/woso-guarda-${par%%:*}.map"
+  done
+}
+
+slug_do_aios() {
+  # shellcheck source=/dev/null
+  . /etc/default/woso-autoheal
+  local ctr
+  ctr="$(docker ps -q --filter "label=com.docker.compose.project=$PROJETO" --filter label=com.docker.compose.service=db | head -n1)"
+  [[ -n "$ctr" ]] || { echo "container do banco não encontrado" >&2; exit 1; }
+  local pref
+  pref="$(sed -nE "s/^\s*\\\$table_prefix\s*=\s*'([A-Za-z0-9_]+)'.*/\1/p" \
+    "$(docker volume inspect -f '{{.Mountpoint}}' "${PROJETO}_wp-data")/wp-config.php" | head -n1)"
+  [[ "$pref" =~ ^[A-Za-z0-9_]+$ ]] || { echo "prefixo das tabelas não encontrado" >&2; exit 1; }
+  docker exec -i "$ctr" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -N -B "$MYSQL_DATABASE"' \
+    <<<"SELECT option_value FROM \`${pref}options\` WHERE option_name='aio_wp_security_configs';" \
+    | grep -oE 's:22:"aiowps_login_page_slug";s:[0-9]+:"[a-z0-9-]+"' | sed -E 's/.*:"([a-z0-9-]+)"$/\1/' | head -n1
+}
+
+grava_conf() {
+  install -d -m 700 -o root -g root /etc/woso-guarda
+  local t; t="$(mktemp /etc/woso-guarda/.segredos.XXXXXX)"
+  printf 'SLUG=%s\nPORTAO=%s\nCHAVE=%s\nSAL=%s\nSAIDA_MODO=%s\n' "$SLUG" "$PORTAO" "$CHAVE" "$SAL" "$SAIDA_MODO" > "$t"
+  chmod 600 "$t"; mv -f "$t" "$CONF"
+}
+
+case "${1:-}" in
+  --gravar-lab)
+    valida; grava_maps; grava_php; echo "segredos do lab gravados" ;;
+  --instalar)
+    [[ "$(id -u)" == 0 ]] || { echo "rode como root" >&2; exit 2; }
+    SLUG=""; PORTAO=""; CHAVE=""; SAL=""; SAIDA_MODO=""
+    # shellcheck source=/dev/null
+    [[ -r "$CONF" ]] && . "$CONF"
+    completa_do_php
+    if [[ "${2:-}" == --slug ]]; then SLUG="${3:-}"; fi
+    [[ -n "$SLUG" ]] || SLUG="$(slug_do_aios)"
+    [[ -n "$PORTAO" ]] || PORTAO="$(openssl rand -hex 32)"
+    [[ -n "$CHAVE" ]] || CHAVE="$(openssl rand -base64 32)"
+    [[ -n "$SAL" ]] || SAL="$(openssl rand -hex 16)"
+    valida; grava_conf; grava_maps; grava_php
+    logger -t woso-guarda -- "segredos do portão instalados (slug com ${#SLUG} caracteres)" || true
+    echo "segredos instalados; maps em $SAIDA (aplicar: nginx -t e reload)" ;;
+  --novo-portao)
+    # shellcheck source=/dev/null
+    . "$CONF"; completa_do_php; PORTAO="$(openssl rand -hex 32)"; valida; grava_conf; grava_maps
+    logger -t woso-guarda -- "valor do portão trocado" || true
+    echo "portão trocado; recarregar o nginx" ;;
+  --novo-sal)
+    # shellcheck source=/dev/null
+    . "$CONF"; completa_do_php; SAL="$(openssl rand -hex 16)"; valida; grava_conf; grava_php
+    logger -t woso-guarda -- "sufixo dos salts trocado (sessões derrubadas)" || true
+    echo "sufixo dos salts trocado" ;;
+  --modo)
+    [[ "${2:-}" == aios || "${2:-}" == guarda ]] || { echo "uso: --modo aios|guarda" >&2; exit 2; }
+    m="$SAIDA/woso-guarda-modo.map"
+    if [[ "$2" == guarda ]]; then
+      printf '%s\n%s\n' '# WO OpenSentinel: o nginx atende o endereço secreto (fase 5, AIOS desligado). Voltar: --modo aios' \
+        '1 1;' > "$m.tmp"
+      chmod 644 "$m.tmp"; mv -f "$m.tmp" "$m"
+    else
+      rm -f "$m"
+    fi
+    if [[ -z "${SEM_NGINX:-}" ]]; then
+      # shellcheck source=/dev/null
+      . /etc/default/woso-autoheal
+      n="$(docker ps -q --filter "label=com.docker.compose.project=$PROJETO" --filter label=com.docker.compose.service=nginx | head -n1)"
+      if ! docker exec "$n" nginx -t -q; then
+        rm -f "$m"; docker exec "$n" nginx -t -q && docker exec "$n" nginx -s reload
+        echo "nginx -t recusou: voltei para o modo aios" >&2; exit 1
+      fi
+      docker exec "$n" nginx -s reload
+    fi
+    logger -t woso-guarda -- "modo do endereço secreto: $2" || true
+    echo "modo $2" ;;
+  --saida)
+    [[ "${2:-}" == relatorio || "${2:-}" == bloquear ]] || { echo "uso: --saida relatorio|bloquear" >&2; exit 2; }
+    # shellcheck source=/dev/null
+    . "$CONF"; completa_do_php; SAIDA_MODO="$2"; valida; grava_conf; grava_php
+    logger -t woso-guarda -- "lista de saída por plugin: $2" || true
+    echo "lista de saída: $2 (vale em até 60 s, revalidação do OPcache)" ;;
+  --completar)
+    # Conserto: grava CHAVE, SAL e SAIDA_MODO no arquivo a partir do guarda.php em uso (nada muda).
+    # shellcheck source=/dev/null
+    . "$CONF"; completa_do_php; valida; grava_conf; echo "arquivo de segredos completo" ;;
+  --mostrar-slug)
+    # shellcheck source=/dev/null
+    . "$CONF"; echo "/$SLUG" ;;
+  *) sed -n "2,16p" "$0"; exit 2 ;;
+esac

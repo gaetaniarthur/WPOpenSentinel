@@ -1,0 +1,6 @@
+[Unit]
+Description=Alerta: a rodada do alerta de saída do site WOSO falhou (no máximo 1 a cada 6 h)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/woso-saida-alerta --falhou

@@ -1,0 +1,13 @@
+[Unit]
+Description=Alerta de saída suspeita do site WOSO (backlog 071, camada 1; só lê os registros da saída)
+OnFailure=woso-saida-alerta-falha.service
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=256M
+TimeoutStartSec=4min
+ProtectHome=yes
+PrivateTmp=yes
+ExecStart=/usr/local/sbin/woso-saida-alerta

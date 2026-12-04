@@ -1,0 +1,38 @@
+# Observação passiva da saída (backlog 040, F2): retenção de 45 dias, diária, e no máximo 20 MB por arquivo antes de girar.
+#   rede.log  LOG do kernel pela regra só de registro (rsyslog)
+#   bloqueio.log  conexões recusadas pelo filtro da saída (backlog 071, camada 2)
+#   dns.log   respostas DNS que chegam à VPS (woso-saida-dns.service), para dar nome aos IPs
+#   app.log   registro da API HTTP do WordPress (mu-plugin woso-saida-registro.php), no volume woso-logs do app
+/var/log/woso-saida/rede.log /var/log/woso-saida/bloqueio.log {
+    daily
+    rotate 45
+    maxsize 20M
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0640 syslog adm
+    postrotate
+        /usr/lib/rsyslog/rsyslog-rotate
+    endscript
+}
+/var/log/woso-saida/dns.log {
+    daily
+    rotate 45
+    maxsize 20M
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+}
+/var/lib/docker/volumes/example_woso-logs/_data/saida/app.log {
+    daily
+    rotate 45
+    maxsize 20M
+    missingok
+    notifempty
+    compress
+    delaycompress
+    su root root
+}

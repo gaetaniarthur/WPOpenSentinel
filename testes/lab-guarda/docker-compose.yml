@@ -1,0 +1,80 @@
+# Laboratório local do WO OpenSentinel (docs/manual.md): as mesmas imagens da produção (MySQL, Redis, a imagem do
+# WordPress construída de wordpress/ e o nginx da produção), com a gaveta do nginx montada de testes/lab-guarda/gaveta
+# (montada pelo subir.sh a partir do repo). Capacidades e no-new-privileges iguais às da produção. Só em 127.0.0.1:8088. Senhas do lab no .env gerado (fora do git).
+name: woso-lab-guarda
+services:
+  db:
+    image: mysql:8.4.11
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_520_ci", "--performance-schema=OFF",
+              "--skip-name-resolve", "--disable-log-bin", "--innodb-buffer-pool-size=128M"]
+    environment:
+      MYSQL_DATABASE: wp
+      MYSQL_USER: wp
+      MYSQL_PASSWORD: ${LAB_DB_SENHA:?rode subir.sh}
+      MYSQL_ROOT_PASSWORD: ${LAB_DB_ROOT:?rode subir.sh}
+      MYSQL_ROOT_HOST: localhost
+    healthcheck: {test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"], interval: 3s, retries: 60}
+    security_opt: ["no-new-privileges:true"]
+    cap_drop:
+      - MKNOD
+      - NET_RAW
+      - AUDIT_WRITE
+      - SYS_CHROOT
+      - SETFCAP
+      - SETPCAP
+      - FSETID
+      - NET_BIND_SERVICE
+  redis:
+    image: redis:7.4.11-alpine
+    command: ["redis-server", "--requirepass", "${LAB_REDIS:?rode subir.sh}", "--save", "", "--appendonly", "no"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop:
+      - MKNOD
+      - NET_RAW
+      - AUDIT_WRITE
+      - SYS_CHROOT
+      - SETFCAP
+      - SETPCAP
+      - FSETID
+      - NET_BIND_SERVICE
+  wordpress:
+    build: {context: ../../wordpress}
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_NAME: wp
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: ${LAB_DB_SENHA}
+      WORDPRESS_TABLE_PREFIX: wp_
+      REDIS_PASSWORD: ${LAB_REDIS}
+      WOSO_TURNSTILE_SITE_KEY: 1x00000000000000000000AA          # chaves de TESTE públicas da Cloudflare (sempre passa)
+      WOSO_TURNSTILE_SECRET: 1x0000000000000000000000000000000AA
+    volumes: [wp-data:/var/www/html, woso-logs:/var/log/woso]
+    depends_on: {db: {condition: service_healthy}}
+    security_opt: ["no-new-privileges:true"]
+    cap_drop:
+      - MKNOD
+      - NET_RAW
+      - AUDIT_WRITE
+      - SYS_CHROOT
+      - SETFCAP
+      - SETPCAP
+      - FSETID
+      - NET_BIND_SERVICE
+  nginx:
+    image: nginx:1.30.6-alpine
+    volumes:
+      - wp-data:/var/www/html:ro
+      - ./gaveta/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./gaveta/nginx/snippets:/etc/nginx/snippets:ro
+    ports: ["127.0.0.1:8088:80"]
+    depends_on: [wordpress]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop:
+      - MKNOD
+      - NET_RAW
+      - AUDIT_WRITE
+      - SYS_CHROOT
+      - SETFCAP
+      - SETPCAP
+      - FSETID
+volumes: {wp-data: {}, woso-logs: {}}

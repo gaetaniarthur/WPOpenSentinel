@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Modo de implantação : enquanto a flag valer, os alertas IMEDIATOS (destino root, os dois destinatários)
+# vão SÓ para o alias "tecnico", com "[implantacao]" no assunto. Expira sozinho: o woso-enviar-alerta confere a validade a
+# cada envio e apaga a flag vencida. Usar em toda implantação e teste (ver README, "Modo de implantação").
+# Uso: woso-implantacao inicio [horas, padrão 2, máximo 8] [motivo]
+#      woso-implantacao fim
+#      woso-implantacao status
+set -euo pipefail
+
+ARQ="${WOSO_IMPLANTACAO_ARQ:-/var/lib/woso-alerta/implantacao}"
+case "${1:-status}" in
+  inicio)
+    horas="${2:-2}"
+    [[ "$horas" =~ ^[1-8]$ ]] || { echo "horas: de 1 a 8" >&2; exit 2; }
+    motivo="${3:-implantação}"; motivo="${motivo//[$'\r\n']/ }"
+    # Só cria o diretório se faltar: "install -d -m 700" num diretório que já existe muda o modo dele (em 17/10, um
+    # teste com a flag em /tmp deixou o próprio /tmp em 700).
+    [[ -d "$(dirname "$ARQ")" ]] || install -d -m 700 "$(dirname "$ARQ")"
+    agora=$(date +%s)
+    ( umask 077; printf 'ate=%s\ndesde=%s\nmotivo=%s\n' "$((agora + horas * 3600))" "$agora" "${motivo:0:120}" >"$ARQ" )
+    logger -t woso-alerta -- "modo de implantação LIGADO por ${horas} h: $motivo"
+    echo "modo de implantação ligado até $(date -d "@$((agora + horas * 3600))" '+%F %H:%M'): IMEDIATOS só para o alias tecnico"
+    ;;
+  fim)
+    rm -f "$ARQ"; logger -t woso-alerta -- "modo de implantação DESLIGADO"; echo "modo de implantação desligado"
+    ;;
+  status)
+    if [[ -f "$ARQ" ]]; then
+      ate=$(sed -n 's/^ate=//p' "$ARQ")
+      if (( ate > $(date +%s) )); then echo "LIGADO até $(date -d "@$ate" '+%F %H:%M'): $(sed -n 's/^motivo=//p' "$ARQ")"; else echo "vencido (será apagado no próximo alerta)"; fi
+    else
+      echo "desligado"
+    fi
+    ;;
+  *) echo "uso: $0 inicio [horas] [motivo] | fim | status" >&2; exit 2 ;;
+esac

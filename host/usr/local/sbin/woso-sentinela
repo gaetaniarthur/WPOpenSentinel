@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Sentinela do site WOSO (WO OpenSentinel, fase 1; docs/manual.md): arquivos e banco vigiados pelo host, fora do
+# alcance do PHP. Este wrapper só carrega o PROJETO, segura o flock (uma rodada por vez) e chama o
+# /usr/local/lib/woso-sentinela/sentinela.py (a ajuda completa está no cabeçalho dele).
+# Uso: woso-sentinela                                  rodada (woso-sentinela.timer, a cada 5 min)
+#      woso-sentinela --aceitar "motivo" [--so PREFIXO|banco]
+#                                                      aceita o estado atual como referência (depois de uma mudança nossa)
+#      woso-sentinela --referencia                     refaz a referência sem alerta (instalação, importação)
+#      woso-sentinela --listar | --estado              achados abertos / resumo da última rodada
+#      woso-sentinela --falhou                         alerta de falha (OnFailure), no máximo 1 a cada 6 h
+set -euo pipefail
+
+# shellcheck source=/dev/null
+[[ -r /etc/default/woso-autoheal ]] && . /etc/default/woso-autoheal
+export PROJETO="${PROJETO:?defina PROJETO em /etc/default/woso-autoheal}"
+export WOSO_MANUTENCAO="${ESTADO:-/var/lib/woso-autoheal}/manutencao"
+unset ESTADO   # o ESTADO do autoheal é outro; o do sentinela tem padrão próprio no .py
+PY=/usr/local/lib/woso-sentinela/sentinela.py
+
+case "${1:-}" in
+  --listar|--estado) exec python3 -I "$PY" "$@" ;;
+  --falhou)   # OnFailure (woso-sentinela-falha.service): no máximo um alerta a cada 6 h enquanto continuar falhando
+    marca=/var/lib/woso-sentinela/falha.alertada
+    install -d -m 700 -o root -g root /var/lib/woso-sentinela
+    if [[ -e "$marca" ]] && (( $(date +%s) - $(stat -c %Y "$marca") < 21600 )); then
+      logger -t woso-sentinela -- "rodada falhou de novo (alerta já enviado nas últimas 6 h)"; exit 0
+    fi
+    if woso-enviar-alerta "CRITICO sentinela do site falhou" <<EOT
+O quê: a rodada do sentinela (woso-sentinela.service) terminou com erro; o site pode estar sem vigia
+Quando: $(date '+%F %H:%M %Z')
+O que fazer: journalctl -u woso-sentinela -n 50; corrigir e conferir com systemctl start woso-sentinela
+--- log ---
+$(journalctl -u woso-sentinela -n 8 --no-pager -o cat 2>/dev/null | tail -n 8 || true)
+EOT
+    then touch "$marca"; fi
+    exit 0 ;;
+esac
+# WOSO_SENTINELA_LOCK_TOMADO=1: quem chama (woso-config-aplicar) já segura o lock durante a troca dos mu-plugins.
+if [[ "${WOSO_SENTINELA_LOCK_TOMADO:-0}" == 1 ]]; then exec python3 -I "$PY" "$@"; fi
+install -d -m 700 -o root -g root /run/woso-sentinela
+exec 9>/run/woso-sentinela/lock
+if [[ -z "${1:-}" ]]; then
+  flock -n 9 || { logger -t woso-sentinela -- "rodada anterior ainda em andamento: pulada"; exit 0; }
+else
+  flock -w 300 9 || { echo "outra execução do sentinela não terminou em 5 min" >&2; exit 3; }
+fi
+exec python3 -I "$PY" "$@"

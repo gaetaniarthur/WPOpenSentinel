@@ -1,0 +1,16 @@
+[Unit]
+Description=Sentinela do site WOSO: arquivos e banco vigiados pelo host (WO OpenSentinel, fase 1; só leitura)
+After=docker.service
+Requires=docker.service
+OnFailure=woso-sentinela-falha.service
+
+[Service]
+Type=oneshot
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=50%
+MemoryMax=384M
+TimeoutStartSec=4min
+ProtectHome=yes
+PrivateTmp=yes
+ExecStart=/usr/local/sbin/woso-sentinela

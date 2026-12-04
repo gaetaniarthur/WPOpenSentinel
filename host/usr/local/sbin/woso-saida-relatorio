@@ -1,0 +1,184 @@
+#!/usr/bin/python3 -I
+"""Relatório sob demanda da observação passiva da saída do app (backlog 040, F2). Somente leitura; sem alertas.
+
+Uso: woso-saida-relatorio [--dias N] [--sem-marcar]
+  --dias N      só os últimos N dias (padrão: tudo o que está retido, até 45 dias)
+  --sem-marcar  não grava os destinos vistos (o próximo relatório continua marcando os mesmos como novos)
+
+Fontes (todas com 45 dias de retenção, /etc/logrotate.d/woso-saida):
+  app   /var/lib/docker/volumes/example_woso-logs/_data/saida/app.log*  (mu-plugin woso-saida-registro)
+  rede  /var/log/woso-saida/rede.log*   (LOG da chain WOSO-SAIDA-LOG: conexões novas da rede do app para fora)
+  dns   /var/log/woso-saida/dns.log*    (respostas DNS que chegam à VPS: dicionário IP -> nome)
+Seções: (1) por plugin/tema: hosts, quantidade, primeira e última vez, erros; (2) por destino de rede: IP, nome, porta,
+quantidade, origem e "FORA DA API" quando o nome não aparece na camada de aplicação; (3) destinos novos desde o
+último relatório (estado em /var/lib/woso-saida/vistos.json). O IP de origem da rede do app é traduzido pelo container
+que tem esse IP agora (pode ter mudado depois de um deploy).
+"""
+import argparse
+import collections
+import datetime
+import glob
+import gzip
+import json
+import os
+import re
+import subprocess
+import sys
+
+APP = "/var/lib/docker/volumes/example_woso-logs/_data/saida/app.log"
+REDE = "/var/log/woso-saida/rede.log"
+DNS = "/var/log/woso-saida/dns.log"
+ESTADO = "/var/lib/woso-saida/vistos.json"
+REDE_RE = re.compile(r"^(\S+) .*woso-saida: .*?SRC=(\S+) DST=(\S+) .*?PROTO=(\S+)(?: SPT=\d+ DPT=(\d+))?")
+
+
+def linhas(base):
+    """Linhas do arquivo e das gerações giradas (.1, .2.gz...), da mais antiga para a mais nova."""
+    arquivos = sorted(glob.glob(base + ".*"), key=lambda a: int(re.search(r"\.(\d+)(\.gz)?$", a).group(1))
+                      if re.search(r"\.(\d+)(\.gz)?$", a) else 0, reverse=True) + [base]
+    for a in arquivos:
+        if not os.path.isfile(a):
+            continue
+        try:
+            with (gzip.open(a, "rt", errors="replace") if a.endswith(".gz") else open(a, errors="replace")) as f:
+                yield from f
+        except OSError:
+            continue
+
+
+def quando(texto):
+    try:
+        return datetime.datetime.fromisoformat(texto.replace("Z", "+00:00")).astimezone(datetime.timezone.utc)
+    except ValueError:
+        return None
+
+
+def curto(d):
+    return d.astimezone().strftime("%Y-%m-%d %H:%M") if d else "?"
+
+
+def containers_por_ip():
+    try:
+        saida = subprocess.run(["docker", "ps", "--format", "{{.Names}}"], capture_output=True, text=True, timeout=20).stdout.split()
+        r = {}
+        for n in saida:
+            ips = subprocess.run(["docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}", n],
+                                 capture_output=True, text=True, timeout=20).stdout.split()
+            for ip in ips:
+                r[ip] = re.sub(r"-example-\d{8}T\d{6}$", "", n)
+        return r
+    except (OSError, subprocess.SubprocessError):
+        return {}
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Relatório da observação passiva da saída (backlog 040)")
+    ap.add_argument("--dias", type=int, default=0)
+    ap.add_argument("--sem-marcar", action="store_true")
+    a = ap.parse_args()
+    corte = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=a.dias) if a.dias else None
+
+    # app: por origem e host
+    app = collections.defaultdict(lambda: {"n": 0, "ini": None, "fim": None, "erros": collections.Counter(), "metodos": set()})
+    hosts_app = set()
+    n_app = 0
+    for l in linhas(APP):
+        try:
+            j = json.loads(l)
+        except ValueError:
+            continue
+        t = quando(j.get("t", ""))
+        if not t or (corte and t < corte):
+            continue
+        n_app += 1
+        host = j.get("h", "?") + (f":{j['p']}" if j.get("p") else "")
+        k = (j.get("o", "?"), host)
+        e = app[k]
+        e["n"] += 1
+        e["ini"] = min(e["ini"], t) if e["ini"] else t
+        e["fim"] = max(e["fim"], t) if e["fim"] else t
+        e["metodos"].add(j.get("m", "?"))
+        r = str(j.get("r", ""))
+        if not r.isdigit() or int(r) >= 400:
+            e["erros"][r] += 1
+        hosts_app.add(j.get("h", ""))
+
+    # dns: IP -> nomes (com a última vez)
+    nomes_ip = collections.defaultdict(dict)
+    for l in linhas(DNS):
+        c = l.split()
+        if len(c) < 4:
+            continue
+        t = quando(c[0])
+        for ip in c[3:]:
+            nomes_ip[ip][c[2].lower()] = t
+
+    # rede: destinos
+    rede = collections.defaultdict(lambda: {"n": 0, "ini": None, "fim": None, "origens": collections.Counter()})
+    n_rede = 0
+    for l in linhas(REDE):
+        m = REDE_RE.match(l)
+        if not m:
+            continue
+        t = quando(m.group(1))
+        if not t or (corte and t < corte):
+            continue
+        n_rede += 1
+        k = (m.group(3), m.group(4), m.group(5) or "-")
+        e = rede[k]
+        e["n"] += 1
+        e["ini"] = min(e["ini"], t) if e["ini"] else t
+        e["fim"] = max(e["fim"], t) if e["fim"] else t
+        e["origens"][m.group(2)] += 1
+
+    ips_containers = containers_por_ip()
+    janela = f"últimos {a.dias} dias" if a.dias else "todo o período retido"
+    print(f"Saída do app ({janela}; gerado em {datetime.datetime.now().strftime('%Y-%m-%d %H:%M %Z')}): "
+          f"{n_app} requisições da API HTTP do WordPress, {n_rede} conexões novas registradas na rede")
+
+    print("\n1) Por plugin/tema (camada de aplicação)")
+    por_origem = collections.defaultdict(list)
+    for (o, h), e in app.items():
+        por_origem[o].append((h, e))
+    if not por_origem:
+        print("   (nada registrado)")
+    for o in sorted(por_origem, key=lambda x: -sum(e["n"] for _, e in por_origem[x])):
+        print(f"   {o}")
+        for h, e in sorted(por_origem[o], key=lambda x: -x[1]["n"]):
+            erros = ", ".join(f"{k}×{v}" for k, v in e["erros"].most_common(3))
+            print(f"      {h:<40} {e['n']:>6}  {curto(e['ini'])} a {curto(e['fim'])}  {'/'.join(sorted(e['metodos']))}"
+                  + (f"  erros: {erros}" if erros else ""))
+
+    print("\n2) Por destino de rede (conexões novas da rede do app para fora)")
+    if not rede:
+        print("   (nada registrado)")
+    for (ip, proto, porta), e in sorted(rede.items(), key=lambda x: -x[1]["n"]):
+        nomes = sorted(nomes_ip.get(ip, {}), key=lambda n: nomes_ip[ip][n] or datetime.datetime.min.replace(tzinfo=datetime.timezone.utc), reverse=True)
+        via_api = any(n in hosts_app for n in nomes)
+        origem = ", ".join(f"{ips_containers.get(s, s)}×{v}" for s, v in e["origens"].most_common(3))
+        print(f"   {ip:<16} {proto}/{porta:<5} {e['n']:>6}  {', '.join(nomes[:3]) or '(sem nome no DNS registrado)':<45} "
+              f"{curto(e['ini'])} a {curto(e['fim'])}  de {origem}" + ("" if via_api else "  FORA DA API"))
+
+    vistos = {}
+    try:
+        with open(ESTADO) as f:
+            vistos = json.load(f)
+    except (OSError, ValueError):
+        pass
+    atuais = {f"app {o} {h}" for (o, h) in app} | {f"rede {ip} {proto}/{porta}" for (ip, proto, porta) in rede}
+    novos = sorted(atuais - set(vistos.get("destinos", [])))
+    print(f"\n3) Novos desde o último relatório ({vistos.get('quando', 'nenhum anterior')}): {len(novos)}")
+    for n in novos[:100]:
+        print("   " + n)
+    if not a.sem_marcar:
+        os.makedirs(os.path.dirname(ESTADO), mode=0o700, exist_ok=True)
+        with open(ESTADO + ".novo", "w") as f:
+            json.dump({"quando": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "destinos": sorted(atuais | set(vistos.get("destinos", [])))}, f)
+        os.replace(ESTADO + ".novo", ESTADO)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(130)

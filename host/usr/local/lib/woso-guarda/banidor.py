@@ -1023,11 +1023,16 @@ def aplicar_geo(estado):
             antigo = None
         if novo != antigo:
             arquivos.append((destino, novo, antigo))
-    if not arquivos:
+    pendente = os.path.join(ESTADO, "nginx-reload-pendente")
+    sem_nginx = bool(os.environ.get("WOSO_BANIDOR_SEM_NGINX"))
+    if not arquivos and (sem_nginx or not os.path.exists(pendente)):
         return False
+    if not sem_nginx:
+        os.makedirs(ESTADO, mode=0o700, exist_ok=True)
+        gravar(pendente, "1\n")
     for destino, novo, _ in arquivos:
         gravar(destino, novo, 0o644)
-    if os.environ.get("WOSO_BANIDOR_SEM_NGINX"):
+    if sem_nginx:
         return True
     ctr = nginx_ctr()
     t = subprocess.run(["docker", "exec", ctr, "nginx", "-t", "-q"], capture_output=True, text=True, timeout=60, check=False)
@@ -1039,6 +1044,7 @@ def aplicar_geo(estado):
                 gravar(destino, antigo, 0o644)
         raise RuntimeError(f"nginx -t recusou as listas (voltei as anteriores): {t.stderr.strip()[-200:]}")
     subprocess.run(["docker", "exec", ctr, "nginx", "-s", "reload"], capture_output=True, timeout=60, check=True)
+    os.unlink(pendente)
     return True
 
 

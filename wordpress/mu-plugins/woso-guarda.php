@@ -804,6 +804,25 @@ final class WOSO_Guarda {
 	/** Confere o código (TOTP, janela de ±1 passo, sem reuso; ou código de emergência, uso único). */
 	private static function conferir_codigo( $user_id, $codigo ) {
 		$codigo = preg_replace( '/[\s-]+/', '', (string) $codigo );
+		if ( ! preg_match( '/^[A-Za-z0-9]{6,32}$/D', $codigo ) ) {
+			return false;
+		}
+
+		// Serializa o consumo entre workers, inclusive para contas antigas sem passo gravado.
+		global $wpdb;
+		$lock = hash( 'sha256', DB_NAME . ':' . $wpdb->usermeta . ':woso-2fa:' . $user_id );
+		if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 2)', $lock ) ) ) {
+			return false;
+		}
+		try {
+			wp_cache_delete( $user_id, 'user_meta' );
+			return self::consumir_codigo( $user_id, $codigo );
+		} finally {
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+		}
+	}
+
+	private static function consumir_codigo( $user_id, $codigo ) {
 		if ( preg_match( '/^\d{6}$/', $codigo ) ) {
 			$chave = self::decifrar( get_user_meta( $user_id, self::META_TOTP, true ) );
 			if ( false === $chave ) {
@@ -815,8 +834,7 @@ final class WOSO_Guarda {
 			foreach ( array( 0, -1, 1 ) as $d ) {
 				$p = $passo + $d;
 				if ( $p > $ultimo && hash_equals( self::hotp( $chave, $p ), $codigo ) ) {
-					update_user_meta( $user_id, self::META_PASSO, $p );
-					return true;
+					return (bool) update_user_meta( $user_id, self::META_PASSO, $p, $ultimo );
 				}
 			}
 			return false;
@@ -826,9 +844,12 @@ final class WOSO_Guarda {
 			if ( is_array( $lista ) ) {
 				foreach ( $lista as $i => $h ) {
 					if ( is_string( $h ) && password_verify( $codigo, $h ) ) {
-						unset( $lista[ $i ] );
-						update_user_meta( $user_id, self::META_EMERGENCIA, array_values( $lista ) );
-						self::evento( '2fa_emergencia_usado', array( 'uid' => (int) $user_id, 'restantes' => count( $lista ) ) );
+						$restantes = $lista;
+						unset( $restantes[ $i ] );
+						if ( ! update_user_meta( $user_id, self::META_EMERGENCIA, array_values( $restantes ), $lista ) ) {
+							return false;
+						}
+						self::evento( '2fa_emergencia_usado', array( 'uid' => (int) $user_id, 'restantes' => count( $restantes ) ) );
 						return true;
 					}
 				}

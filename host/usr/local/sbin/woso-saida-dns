@@ -8,9 +8,10 @@
 # Linha: "<data ISO> <tipo> <nome> <ip> [ip...]" em /var/log/woso-saida/dns.log (rotação: /etc/logrotate.d/woso-saida).
 set -euo pipefail
 LOG_DIR=/var/log/woso-saida
-IFACE="$(ip -4 route show default | awk '{print $5; exit}')"
+IFACE="$(ip -4 route show default | awk 'NR == 1 { for (i = 1; i < NF; i++) if ($i == "dev") { print $(i+1); break } }')"
 IP="$({ ip -4 route get 1.1.1.1 2>/dev/null || true; } | sed -nE 's/.* src ([0-9.]+).*/\1/p' | head -n1 || true)"
 [[ -n "$IFACE" && -n "$IP" ]] || { echo "sem interface ou IP público" >&2; exit 1; }
+ip link show dev "$IFACE" >/dev/null || exit 1
 [[ -d "$LOG_DIR" ]] || install -d -m 750 -o root -g adm "$LOG_DIR"
 # -l: linha a linha; -n: sem DNS reverso; -vv: mostra a pergunta e as respostas; -Z tcpdump: sem root depois de abrir.
 tcpdump -i "$IFACE" -n -l -vv -Z tcpdump "udp src port 53 and dst host $IP" 2>/dev/null \

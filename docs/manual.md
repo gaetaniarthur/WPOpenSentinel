@@ -1,5 +1,9 @@
 # WP OpenSentinel
 
+## Proxy reverso e cache
+
+Antes de aplicar a configuração do nginx atrás de um proxy, crie no diretório montado em `/etc/nginx/snippets/` o arquivo `woso-proxies-confiaveis.conf`. Declare o endereço de conexão do proxy que higieniza o cabeçalho de IP do cliente, por exemplo `set_real_ip_from 192.0.2.10;`, substituindo o endereço de documentação pelo endereço real. Se o endereço do proxy mudar, atualize o snippet e valide a configuração. Verifique no log se o IP de uma visita de teste foi atribuído corretamente antes de habilitar limites por IP. As faixas da Cloudflare continuam no snippet próprio. O nginx respeita os cabeçalhos de cache do PHP e ignora o cache para cookies de sessão e carrinho do WooCommerce.
+
 ## As peças
 
 | Onde | Peça | O que faz |

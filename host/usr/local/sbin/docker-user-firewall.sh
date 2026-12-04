@@ -27,10 +27,17 @@ SAIDA_FILTRO="${WOSO_SAIDA_FILTRO:-1}"
 SAIDA_PORTA80="${WOSO_SAIDA_PORTA80:-0}"
 FLAG_EMERGENCIA="${WOSO_CF_FLAG:-/var/lib/woso-cloudflare/emergencia}"
 # Interface da rota padrão, detectada por família (revisão 2026-10, R-20): a do IPv6 pode não ser a do IPv4.
-IFACE4="$(ip -4 route show default | awk '{print $5; exit}')"
-IFACE6="$(ip -6 route show default | awk '{print $5; exit}')"
-[ -n "$IFACE4" ] || { echo "Interface padrão IPv4 não encontrada" >&2; exit 1; }
-[ -n "$IFACE6" ] || { echo "Sem rota padrão IPv6; usando a interface do IPv4 ($IFACE4) no ip6tables" >&2; IFACE6="$IFACE4"; }
+interface_padrao() {
+  ip "$1" route show default | awk 'NR == 1 { for (i = 1; i < NF; i++) if ($i == "dev") { print $(i+1); break } }'
+}
+IFACE4="$(interface_padrao -4)"
+IFACE6="$(interface_padrao -6)"
+[ -n "$IFACE4" ] && ip link show dev "$IFACE4" >/dev/null || { echo "Interface padrão IPv4 inválida" >&2; exit 1; }
+if [ -z "$IFACE6" ]; then
+  [ -z "$(ip -6 route show default)" ] || { echo "Rota padrão IPv6 sem interface" >&2; exit 1; }
+  IFACE6="$IFACE4"
+fi
+ip link show dev "$IFACE6" >/dev/null || { echo "Interface padrão IPv6 inválida" >&2; exit 1; }
 
 falhou=0
 FAIXAS=()

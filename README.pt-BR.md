@@ -82,6 +82,8 @@ O laboratório abre em http://localhost:8088. O script gera o endereço de login
 4. Substitua o projeto de exemplo `example` no logrotate, no relatório de saída e no localizador do volume em `alerta.py`. Ajuste o domínio próprio em `alerta.py`, os nomes locais proibidos em `woso-guarda.php` e, caso importe bloqueios do AIOS, o prefixo de tabelas em `banidor.py`.
 5. Confira as redes de proxy, as listas da Cloudflare, a sub-rede de verificação no firewall e `WOSO_SAIDA_REDE` no firewall e no serviço de alertas. As regras afetam o tráfego do Docker no host. Gere segredos com `woso-guarda-segredos --instalar --slug <endereco-privado>`, valide com `nginx -t` e crie a referência em um site íntegro com `woso-sentinela --referencia` antes de habilitar a vigilância periódica.
 
+Configure o endereço do proxy reverso com `set_real_ip_from` em `/etc/nginx/snippets/woso-proxies-confiaveis.conf`. Confira o IP de uma visita de teste antes de habilitar limites por IP.
+
 ## ✅ Rodar os testes
 
 ```sh

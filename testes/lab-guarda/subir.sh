@@ -7,14 +7,19 @@ export MSYS_NO_PATHCONV=1   # Git Bash no Windows: não converter /usr/... e /va
 cd "$(dirname "$0")"
 [[ "${1:-}" == --zerar ]] && docker compose down -v --remove-orphans >/dev/null 2>&1 || true
 if [[ ! -f .env ]]; then
-  { echo "LAB_DB_SENHA=$(openssl rand -hex 16)"; echo "LAB_DB_ROOT=$(openssl rand -hex 16)"; echo "LAB_REDIS=$(openssl rand -hex 16)"
+  ( umask 077
+    { echo "LAB_DB_SENHA=$(openssl rand -hex 16)"; echo "LAB_DB_ROOT=$(openssl rand -hex 16)"; echo "LAB_REDIS=$(openssl rand -hex 16)"
     echo "LAB_SLUG=acesso-lab-$(openssl rand -hex 6)"; echo "LAB_PORTAO=$(openssl rand -hex 32)"
     echo "LAB_ADMIN_SENHA=$(openssl rand -hex 12)"; echo "LAB_CHAVE=$(openssl rand -base64 32)"
     echo "LAB_SAL=$(openssl rand -hex 16)"; } > .env
+  )
 fi
+chmod 600 .env
 # shellcheck source=/dev/null
 . ./.env
 rm -rf gaveta && mkdir -p gaveta/nginx/conf.d gaveta/nginx/snippets
+# O teste de IP real simula um proxy nesta pilha publicada apenas no loopback.
+printf '%s\n' 'set_real_ip_from 172.16.0.0/12;' 'set_real_ip_from 192.168.0.0/16;' > gaveta/nginx/snippets/woso-proxies-confiaveis-lab.conf
 cp ../../nginx/default.conf gaveta/nginx/conf.d/default.conf
 cp ../../nginx/woso-seguranca.conf ../../nginx/woso-cloudflare-ips.conf gaveta/nginx/snippets/
 # Segredos do lab no mesmo formato que o woso-guarda-segredos grava na produção.

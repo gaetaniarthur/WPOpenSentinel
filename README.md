@@ -90,6 +90,8 @@ This distribution targets Linux, systemd, Docker Compose, nginx and PHP-FPM. The
 | Local policy | Replace the example owned domain in `alerta.py` and the installation-specific entries in `NOMES_PROIBIDOS` in `woso-guarda.php`. Additional blocked names can be configured in the panel. |
 | Database | The optional AIOS permanent-block importer in `banidor.py` assumes the WordPress table prefix `wp_`. Match this to the target database before importing. |
 
+The reverse proxy must have an explicit trusted address in `/etc/nginx/snippets/woso-proxies-confiaveis.conf`. Use the actual proxy address with `set_real_ip_from` and verify client attribution before enabling IP limits.
+
 ## ✅ Run the tests
 
 ```sh
